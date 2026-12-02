@@ -1,9 +1,9 @@
 <?php return array(
     'root' => array(
         'name' => 'johnbillion/wp-crontrol',
-        'pretty_version' => 'dev-develop',
-        'version' => 'dev-develop',
-        'reference' => '33e5596c314bb2c62a9d64e407ae69ea81584fdc',
+        'pretty_version' => 'dev-release',
+        'version' => 'dev-release',
+        'reference' => '1de9e08015e721aa25014b9eb26d4cbf4d5e5ec9',
         'type' => 'wordpress-plugin',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -11,9 +11,9 @@
     ),
     'versions' => array(
         'johnbillion/wp-crontrol' => array(
-            'pretty_version' => 'dev-develop',
-            'version' => 'dev-develop',
-            'reference' => '33e5596c314bb2c62a9d64e407ae69ea81584fdc',
+            'pretty_version' => 'dev-release',
+            'version' => 'dev-release',
+            'reference' => '1de9e08015e721aa25014b9eb26d4cbf4d5e5ec9',
             'type' => 'wordpress-plugin',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
