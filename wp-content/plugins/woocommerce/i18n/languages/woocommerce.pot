@@ -2,14 +2,14 @@
 # This file is distributed under the same license as the WooCommerce plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: WooCommerce 11.3.1\n"
+"Project-Id-Version: WooCommerce 11.3.2\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/woocommerce\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-19T17:20:51+00:00\n"
+"POT-Creation-Date: 2026-12-10T16:29:29+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: woocommerce\n"
@@ -23035,7 +23035,7 @@ msgstr ""
 
 #: includes/class-wc-checkout.php:1515
 #: includes/class-wc-checkout.php:1516
-#: src/StoreApi/Routes/V1/Checkout.php:1309
+#: src/StoreApi/Routes/V1/Checkout.php:1324
 #: templates/checkout/form-checkout.php:26
 #: assets/client/blocks/checkout-frontend.js:5
 msgid "You must be logged in to checkout."
@@ -41767,7 +41767,7 @@ msgstr ""
 #. translators: %s: is the field label
 #. translators: %s Field label.
 #: src/Blocks/Domain/Services/CheckoutFieldsFrontend.php:335
-#: src/StoreApi/Routes/V1/Checkout.php:328
+#: src/StoreApi/Routes/V1/Checkout.php:334
 #: src/StoreApi/Utilities/OrderController.php:885
 #, php-format
 msgid "%s is required"
@@ -52139,8 +52139,8 @@ msgstr ""
 
 #. translators: %s: List of invalid parameters.
 #: src/StoreApi/Routes/V1/CartUpdateCustomer.php:112
-#: src/StoreApi/Routes/V1/Checkout.php:383
-#: src/StoreApi/Routes/V1/Checkout.php:1057
+#: src/StoreApi/Routes/V1/Checkout.php:389
+#: src/StoreApi/Routes/V1/Checkout.php:1063
 #, php-format
 msgid "Invalid parameter(s): %s"
 msgstr ""
@@ -52175,35 +52175,35 @@ msgid "Order notes."
 msgstr ""
 
 #. translators: %s: is the field error message
-#: src/StoreApi/Routes/V1/Checkout.php:331
+#: src/StoreApi/Routes/V1/Checkout.php:337
 #, php-format
 msgid "There was a problem with the provided shipping address: %s"
 msgstr ""
 
 #. translators: %s: is the field error message
-#: src/StoreApi/Routes/V1/Checkout.php:334
+#: src/StoreApi/Routes/V1/Checkout.php:340
 #, php-format
 msgid "There was a problem with the provided billing address: %s"
 msgstr ""
 
-#: src/StoreApi/Routes/V1/Checkout.php:912
+#: src/StoreApi/Routes/V1/Checkout.php:918
 #: src/StoreApi/Utilities/CheckoutTrait.php:56
 msgid "Unable to create order"
 msgstr ""
 
 #. Translators: %s Payment method ID.
-#: src/StoreApi/Routes/V1/Checkout.php:1108
+#: src/StoreApi/Routes/V1/Checkout.php:1114
 #, php-format
 msgid "%s is not available for this order—please choose a different payment method"
 msgstr ""
 
 #. translators: %1$s: total the shopper confirmed, %2$s: updated, higher total
-#: src/StoreApi/Routes/V1/Checkout.php:1233
+#: src/StoreApi/Routes/V1/Checkout.php:1239
 #, php-format
 msgid "The order total changed from %1$s to %2$s while you were checking out. Please review the updated total and place your order again."
 msgstr ""
 
-#: src/StoreApi/Routes/V1/Checkout.php:1257
+#: src/StoreApi/Routes/V1/Checkout.php:1263
 msgid "Your cart changed during checkout. Please review it and try again."
 msgstr ""
 
