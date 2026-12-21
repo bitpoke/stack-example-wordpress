@@ -225,7 +225,8 @@ class WC_WCCOM_Site {
 		$uri_parts   = explode( '?', $_SERVER['REQUEST_URI'] ?? '', 2 );
 		$request_uri = urldecode( $uri_parts[0] );
 		if ( isset( $uri_parts[1] ) ) {
-			$request_uri .= urldecode( remove_query_arg( array( 'token', 'signature' ), '?' . $uri_parts[1] ) );
+			// With ALTERNATE_WP_CRON, WordPress redirects a GET to itself plus doing_wp_cron when cron is due, and WooCommerce.com follows it.
+			$request_uri .= urldecode( remove_query_arg( array( 'token', 'signature', 'doing_wp_cron' ), '?' . $uri_parts[1] ) );
 		}
 
 		$data = array(

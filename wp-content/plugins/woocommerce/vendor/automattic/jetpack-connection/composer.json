@@ -4,21 +4,21 @@
 	"type": "jetpack-library",
 	"license": "GPL-2.0-or-later",
 	"require": {
-		"php": ">=7.2",
-		"automattic/jetpack-a8c-mc-stats": "^3.0.5",
-		"automattic/jetpack-admin-ui": "^0.5.11",
-		"automattic/jetpack-assets": "^4.3.11",
-		"automattic/jetpack-constants": "^3.0.8",
-		"automattic/jetpack-roles": "^3.0.8",
-		"automattic/jetpack-status": "^6.1.0",
-		"automattic/jetpack-redirect": "^3.0.9"
+		"php": ">=7.4",
+		"automattic/jetpack-a8c-mc-stats": "^4.0.1",
+		"automattic/jetpack-admin-ui": "^0.14.8",
+		"automattic/jetpack-assets": "^5.0.14",
+		"automattic/jetpack-constants": "^4.0.1",
+		"automattic/jetpack-ip": "^0.7.1",
+		"automattic/jetpack-roles": "^4.0.1",
+		"automattic/jetpack-status": "^7.1.1",
+		"automattic/jetpack-redirect": "^4.0.1"
 	},
 	"require-dev": {
-		"automattic/jetpack-test-environment": "@dev",
 		"yoast/phpunit-polyfills": "^4.0.0",
 		"brain/monkey": "^2.6.2",
-		"automattic/jetpack-changelogger": "^6.0.7",
-		"automattic/phpunit-select-config": "^1.0.3"
+		"automattic/jetpack-wp-abilities": "^0.2.1",
+		"automattic/phpunit-select-config": "^1.0.12"
 	},
 	"suggest": {
 		"automattic/jetpack-autoloader": "Allow for better interoperability with other plugins that use this package."
@@ -44,17 +44,16 @@
 		"phpunit": [
 			"phpunit-select-config phpunit.#.xml.dist --colors=always"
 		],
-		"test-coverage": [
-			"php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
+		"test-php": "@composer phpunit",
+		"test-js": [
+			"pnpm run test"
 		],
-		"test-php": [
-			"@composer phpunit"
-		]
+		"test-js-coverage": "pnpm run test-coverage",
+		"test-php-coverage": "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
 	},
 	"minimum-stability": "dev",
 	"prefer-stable": true,
 	"extra": {
-		"autotagger": true,
 		"mirror-repo": "Automattic/jetpack-connection",
 		"textdomain": "jetpack-connection",
 		"version-constants": {
@@ -64,7 +63,7 @@
 			"link-template": "https://github.com/Automattic/jetpack-connection/compare/v${old}...v${new}"
 		},
 		"branch-alias": {
-			"dev-trunk": "6.19.x-dev"
+			"dev-trunk": "9.13.x-dev"
 		},
 		"dependencies": {
 			"test-only": [

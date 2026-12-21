@@ -1,1 +1,1 @@
-"use strict";(globalThis.webpackChunk_wcAdmin_webpackJsonp=globalThis.webpackChunk_wcAdmin_webpackJsonp||[]).push([[3363],{20321:(c,p,s)=>{s.r(p)}}]);
+"use strict";(globalThis.webpackChunk_wcAdmin_webpackJsonp||=[]).push([[3363],{19127(s,c,p){p.r(c)}}]);

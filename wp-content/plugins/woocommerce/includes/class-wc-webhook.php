@@ -37,6 +37,13 @@ class WC_Webhook extends WC_Legacy_Webhook {
 	protected $processed = array();
 
 	/**
+	 * ID of the site that was current when the webhook's hooks were added.
+	 *
+	 * @var int
+	 */
+	protected $enqueued_blog_id = 0;
+
+	/**
 	 * Stores webhook data.
 	 *
 	 * @var array
@@ -98,6 +105,8 @@ class WC_Webhook extends WC_Legacy_Webhook {
 		$url   = $this->get_delivery_url();
 
 		if ( is_array( $hooks ) && ! empty( $url ) ) {
+			$this->enqueued_blog_id = get_current_blog_id();
+
 			foreach ( $hooks as $hook ) {
 				add_action( $hook, array( $this, 'process' ) );
 			}
@@ -192,6 +201,7 @@ class WC_Webhook extends WC_Legacy_Webhook {
 				$return = $this->is_valid_post_action( $arg );
 				break;
 			case 'delete_user':
+			case 'remove_user_from_blog':
 				$return = $this->is_valid_user_action( $arg );
 				break;
 			case 'before_delete_post':
@@ -268,14 +278,19 @@ class WC_Webhook extends WC_Legacy_Webhook {
 	 * @return bool       True if validation passes.
 	 */
 	private function is_valid_user_action( $arg ) {
-		$user = get_userdata( absint( $arg ) );
-
-		// Only deliver deleted customer event for users with customer role.
-		if ( ! $user || ! in_array( 'customer', (array) $user->roles, true ) ) {
+		if ( ( ! is_int( $arg ) && ! ( is_string( $arg ) && ctype_digit( $arg ) ) ) || 0 >= (int) $arg ) {
 			return false;
 		}
 
-		return true;
+		// Both user hooks fire on the affected site, so skip users deleted from or removed from another site.
+		if ( $this->enqueued_blog_id && get_current_blog_id() !== $this->enqueued_blog_id ) {
+			return false;
+		}
+
+		// Deliver for users of any role, like the customer.created and customer.updated topics.
+		$user_id = absint( $arg );
+
+		return $user_id > 0 && is_user_member_of_blog( $user_id );
 	}
 
 	/**
@@ -332,8 +347,8 @@ class WC_Webhook extends WC_Legacy_Webhook {
 
 			$order = wc_get_order( absint( $arg ) );
 
-			// Ignore standard drafts for orders.
-			if ( in_array( $order->get_status(), array( OrderStatus::DRAFT, OrderStatus::AUTO_DRAFT, 'new' ), true ) ) {
+			// Ignore drafts for orders, matching the statuses for which the data stores skip woocommerce_new_order.
+			if ( in_array( $order->get_status(), array( OrderStatus::DRAFT, OrderStatus::AUTO_DRAFT, OrderStatus::CHECKOUT_DRAFT, OrderStatus::NEW ), true ) ) {
 				return false;
 			}
 		}
@@ -607,6 +622,8 @@ class WC_Webhook extends WC_Legacy_Webhook {
 		// Check for a success, which is a 2xx, 301 or 302 Response Code.
 		if ( intval( $response_code ) >= 200 && intval( $response_code ) < 303 ) {
 			$this->set_failure_count( 0 );
+			// A successful delivery proves the delivery URL works, so it no longer needs a ping.
+			$this->set_pending_delivery( false );
 
 			if ( 0 !== $this->get_id() ) {
 				$this->save();
@@ -622,6 +639,7 @@ class WC_Webhook extends WC_Legacy_Webhook {
 	 * non-2xx response.
 	 *
 	 * @since 2.2.0
+	 * @return void
 	 */
 	private function failed_delivery() {
 		$failures = $this->get_failure_count();
@@ -629,6 +647,12 @@ class WC_Webhook extends WC_Legacy_Webhook {
 		if ( $failures > apply_filters( 'woocommerce_max_webhook_delivery_failures', 5 ) ) {
 			$this->set_status( 'disabled' );
 
+			/**
+			 * Fires when a webhook is disabled after too many consecutive failed deliveries.
+			 *
+			 * @param int $webhook_id Webhook ID.
+			 * @since 2.2.0
+			 */
 			do_action( 'woocommerce_webhook_disabled_due_delivery_failures', $this->get_id() );
 		} else {
 			$this->set_failure_count( ++$failures );
@@ -698,7 +722,7 @@ class WC_Webhook extends WC_Legacy_Webhook {
 			return new WP_Error( 'error', sprintf( __( 'Error: Delivery URL cannot be reached: %s', 'woocommerce' ), $test->get_error_message() ) );
 		}
 
-		if ( 200 !== $response_code ) {
+		if ( $response_code < 200 || $response_code >= 300 ) {
 			/* translators: error message */
 			return new WP_Error( 'error', sprintf( __( 'Error: Delivery URL returned response code: %s', 'woocommerce' ), absint( $response_code ) ) );
 		}
@@ -1048,6 +1072,7 @@ class WC_Webhook extends WC_Legacy_Webhook {
 			),
 			'customer.deleted'  => array(
 				'delete_user',
+				'remove_user_from_blog',
 			),
 			'order.created'     => array(
 				'woocommerce_new_order',
@@ -1055,6 +1080,7 @@ class WC_Webhook extends WC_Legacy_Webhook {
 			'order.updated'     => array(
 				'woocommerce_update_order',
 				'woocommerce_order_refunded',
+				'woocommerce_order_refund_deleted',
 			),
 			'order.deleted'     => array(
 				'wp_trash_post',

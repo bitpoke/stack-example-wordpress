@@ -11,6 +11,20 @@ use WC_Order;
 class Meta {
 
 	/**
+	 * The meta line shown above the heading, parts joined by the separator.
+	 *
+	 * @param WC_Order $order Order being reviewed.
+	 * @return string
+	 */
+	public static function line_for_order( WC_Order $order ): string {
+		// Spaces inside the string: a locale that needs a full-width
+		// separator has to be able to drop them.
+		$separator = _x( ' · ', 'Review Order meta-line separator', 'woocommerce' );
+
+		return implode( $separator, self::parts_for_order( $order ) );
+	}
+
+	/**
 	 * Build the meta-line parts shown above the heading on both the form and
 	 * empty-state views: the order number and date, preceded by the customer's name
 	 * and billing email only when the viewer is signed in as that customer.
@@ -54,7 +68,7 @@ class Meta {
 	 * order-received page ask for on top of the key, so the page must not print it to
 	 * everyone holding one.
 	 *
-	 * @since 11.3.1
+	 * @since 11.4.0
 	 *
 	 * @param WC_Order $order Order being reviewed.
 	 * @return bool

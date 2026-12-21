@@ -125,6 +125,7 @@ class OrdersTableDataStore extends \Abstract_WC_Order_Data_Store_CPT implements 
 		'_wp_trash_meta_comments_status',
 		'_debug_log_source',
 		'_debug_log_source_pending_deletion',
+		'_wc_push_notification_notifiable_at',
 	);
 
 	/**
@@ -2547,8 +2548,7 @@ FROM $order_meta_table
 			$taxonomy_obj = get_taxonomy( $taxonomy );
 
 			if ( ! $taxonomy_obj ) {
-				/* translators: %s: Taxonomy name. */
-				_doing_it_wrong( __FUNCTION__, esc_html( sprintf( __( 'Invalid taxonomy: %s.', 'woocommerce' ), $taxonomy ) ), '7.9.0' );
+				_doing_it_wrong( __FUNCTION__, esc_html( sprintf( 'Invalid taxonomy: %s.', $taxonomy ) ), '7.9.0' );
 				continue;
 			}
 
@@ -2743,53 +2743,57 @@ FROM $order_meta_table
 		$do_filters = ! $args['suppress_filters'];
 
 		if ( $args['force_delete'] ) {
-
-			if ( $do_filters ) {
-				/**
-				 * Fires immediately before an order is deleted from the database.
-				 *
-				 * @since 7.1.0
-				 *
-				 * @param int      $order_id ID of the order about to be deleted.
-				 * @param WC_Order $order    Instance of the order that is about to be deleted.
-				 */
-				do_action( 'woocommerce_before_delete_order', $order_id, $order );
-			}
-
-			$this->upshift_or_delete_child_orders( $order );
-			$this->delete_order_data_from_custom_order_tables( $order_id );
-			$this->delete_items( $order );
-
-			$order->set_id( 0 );
-
-			/** We can delete the post data if:
-			 * 1. The HPOS table is authoritative and synchronization is enabled.
-			 * 2. The post record is of type `shop_order_placehold`, since this is created by the HPOS in the first place.
-			 *
-			 * In other words, we do not delete the post record when HPOS table is authoritative and synchronization is disabled but post record is a full record and not just a placeholder, because it implies that the order was created before HPOS was enabled.
-			 */
-			$orders_table_is_authoritative = $order->get_data_store()->get_current_class_name() === self::class;
-
-			if ( $orders_table_is_authoritative ) {
-				$data_synchronizer = wc_get_container()->get( DataSynchronizer::class );
-				if ( $data_synchronizer->data_sync_is_enabled() ) {
-					// Delete the associated post, which in turn deletes order items, etc. through {@see WC_Post_Data}.
-					// Once we stop creating posts for orders, we should do the cleanup here instead.
-					wp_delete_post( $order_id );
-				} else {
-					$this->handle_order_deletion_with_sync_disabled( $order_id );
+			self::$orders_being_deleted[ $order_id ] = true;
+			try {
+				if ( $do_filters ) {
+					/**
+					 * Fires immediately before an order is deleted from the database.
+					 *
+					 * @since 7.1.0
+					 *
+					 * @param int      $order_id ID of the order about to be deleted.
+					 * @param WC_Order $order    Instance of the order that is about to be deleted.
+					 */
+					do_action( 'woocommerce_before_delete_order', $order_id, $order );
 				}
-			}
 
-			if ( $do_filters ) {
-				/**
-				 * Fires immediately after an order is deleted.
+				$this->upshift_or_delete_child_orders( $order );
+				$this->delete_order_data_from_custom_order_tables( $order_id );
+				$this->delete_items( $order );
+
+				$order->set_id( 0 );
+
+				/** We can delete the post data if:
+				 * 1. The HPOS table is authoritative and synchronization is enabled.
+				 * 2. The post record is of type `shop_order_placehold`, since this is created by the HPOS in the first place.
 				 *
-				 * @since 2.7.0
-				 *
-				 * @param int $order_id ID of the order that has been deleted.
+				 * In other words, we do not delete the post record when HPOS table is authoritative and synchronization is disabled but post record is a full record and not just a placeholder, because it implies that the order was created before HPOS was enabled.
 				 */
-				do_action( 'woocommerce_delete_order', $order_id ); // phpcs:ignore WooCommerce.Commenting.CommentHooks.MissingHookComment
+				$orders_table_is_authoritative = $order->get_data_store()->get_current_class_name() === self::class;
+
+				if ( $orders_table_is_authoritative ) {
+					$data_synchronizer = wc_get_container()->get( DataSynchronizer::class );
+					if ( $data_synchronizer->data_sync_is_enabled() ) {
+						// Delete the associated post, which in turn deletes order items, etc. through {@see WC_Post_Data}.
+						// Once we stop creating posts for orders, we should do the cleanup here instead.
+						wp_delete_post( $order_id );
+					} else {
+						$this->handle_order_deletion_with_sync_disabled( $order_id );
+					}
+				}
+
+				if ( $do_filters ) {
+					/**
+					 * Fires immediately after an order is deleted.
+					 *
+					 * @since 2.7.0
+					 *
+					 * @param int $order_id ID of the order that has been deleted.
+					 */
+					do_action( 'woocommerce_delete_order', $order_id ); // phpcs:ignore WooCommerce.Commenting.CommentHooks.MissingHookComment
+				}
+			} finally {
+				unset( self::$orders_being_deleted[ $order_id ] );
 			}
 		} else {
 			if ( $do_filters ) {
@@ -3737,7 +3741,7 @@ CREATE TABLE $meta_table (
 		$delete_meta     = $this->data_store_meta->delete_meta( $object, $meta );
 		$changes_applied = $this->after_meta_change( $object, $meta );
 
-		if ( ! $changes_applied && $object instanceof WC_Abstract_Order && $this->should_backfill_post_record() && isset( $meta->key ) ) {
+		if ( ! $changes_applied && $object instanceof WC_Abstract_Order && ! isset( self::$sync_on_read_order_ids[ $object->get_id() ] ) && $this->should_backfill_post_record() && isset( $meta->key ) ) {
 			self::$backfilling_order_ids[] = $object->get_id();
 			if ( is_object( $meta->value ) && '__PHP_Incomplete_Class' === get_class( $meta->value ) ) {
 				$meta_value = maybe_serialize( $meta->value );
@@ -3772,15 +3776,17 @@ CREATE TABLE $meta_table (
 	 * @return int|bool  meta ID or false on failure
 	 */
 	public function add_meta( &$object, $meta ) { // phpcs:ignore Universal.NamingConventions.NoReservedKeywordParameterNames.objectFound
-		$add_meta        = $this->data_store_meta->add_meta( $object, $meta );
-		$meta->id        = $add_meta;
-		$changes_applied = $this->after_meta_change( $object, $meta );
+		$add_meta = $this->data_store_meta->add_meta( $object, $meta );
+		$meta->id = $add_meta;
 
-		if ( ! $changes_applied && $object instanceof WC_Abstract_Order && $this->should_backfill_post_record() ) {
+		// Write the post meta before after_meta_change(): a full order save there would add any later meta first.
+		if ( $object instanceof WC_Abstract_Order && ! isset( self::$sync_on_read_order_ids[ $object->get_id() ] ) && $this->should_backfill_post_record() ) {
 			self::$backfilling_order_ids[] = $object->get_id();
 			add_post_meta( $object->get_id(), $meta->key, $meta->value );
 			self::$backfilling_order_ids = array_diff( self::$backfilling_order_ids, array( $object->get_id() ) );
 		}
+
+		$this->after_meta_change( $object, $meta );
 
 		return $add_meta;
 	}
@@ -3797,7 +3803,7 @@ CREATE TABLE $meta_table (
 		$update_meta     = $this->data_store_meta->update_meta( $object, $meta );
 		$changes_applied = $this->after_meta_change( $object, $meta );
 
-		if ( ! $changes_applied && $object instanceof WC_Abstract_Order && $this->should_backfill_post_record() ) {
+		if ( ! $changes_applied && $object instanceof WC_Abstract_Order && ! isset( self::$sync_on_read_order_ids[ $object->get_id() ] ) && $this->should_backfill_post_record() ) {
 			self::$backfilling_order_ids[] = $object->get_id();
 			update_post_meta( $object->get_id(), $meta->key, $meta->value );
 			self::$backfilling_order_ids = array_diff( self::$backfilling_order_ids, array( $object->get_id() ) );

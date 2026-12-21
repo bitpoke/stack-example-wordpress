@@ -7,5 +7,9 @@
  */
 
 return array(
-
+	array(
+		'id' => '@woocommerce/entity-fields/cheque',
+		'path' => 'entity-fields/cheque',
+		'asset' => 'entity-fields/cheque.min.asset.php',
+	),
 );

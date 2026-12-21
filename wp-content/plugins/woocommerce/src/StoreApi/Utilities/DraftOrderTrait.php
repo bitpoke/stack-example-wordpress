@@ -1,6 +1,7 @@
 <?php
 namespace Automattic\WooCommerce\StoreApi\Utilities;
 
+use Automattic\WooCommerce\Enums\OrderStatus;
 use Automattic\WooCommerce\Utilities\StringUtil;
 
 /**
@@ -90,6 +91,18 @@ trait DraftOrderTrait {
 				$this->order_awaits_first_address( $order_object )
 				|| ( $this->order_ships_to_customer_destination( $order_object ) && $this->order_taxed_at_customer_location( $order_object ) )
 			)
+		) {
+			return true;
+		}
+
+		// needs_payment() is false for a zero total by default, so those orders are checked separately. No destination
+		// or tax-location check here: pay-for-order refuses them (it needs needs_payment()), and checkout recalculates
+		// the order it reuses, so a renewal order stays in place when the address changes at checkout.
+		if (
+			! $order_object->needs_payment()
+			&& $this->is_zero_total_order_awaiting_payment( $order_object )
+			&& $order_object->has_cart_hash( wc()->cart->get_cart_hash() )
+			&& $this->cart_keeps_counted_coupons( $order_object )
 		) {
 			return true;
 		}
@@ -333,5 +346,31 @@ trait DraftOrderTrait {
 	 */
 	private function order_awaits_first_address( \WC_Order $order_object ): bool {
 		return ! $order_object->get_shipping_country() && ! $order_object->get_billing_country() && 'store-api' !== $order_object->get_created_via();
+	}
+
+	/**
+	 * Whether a zero-total order is still awaiting payment, such as a fully discounted renewal order.
+	 *
+	 * @param \WC_Order $order_object Order object to check.
+	 * @return bool
+	 */
+	private function is_zero_total_order_awaiting_payment( \WC_Order $order_object ): bool {
+		if ( $order_object->get_total() > 0 ) {
+			return false;
+		}
+
+		/**
+		 * Filter the valid order statuses for payment.
+		 *
+		 * The same filter WC_Order::needs_payment() applies, so a zero-total order in a status the site declares payable can be resumed.
+		 *
+		 * @since 11.4.0
+		 *
+		 * @param array     $valid_order_statuses Array of valid order statuses for payment.
+		 * @param \WC_Order $order                Order object.
+		 */
+		$payable_statuses = array_filter( (array) apply_filters( 'woocommerce_valid_order_statuses_for_payment', array( OrderStatus::PENDING, OrderStatus::FAILED ), $order_object ) );
+
+		return $order_object->has_status( $payable_statuses );
 	}
 }

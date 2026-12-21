@@ -4,6 +4,7 @@ namespace Automattic\WooCommerce\StoreApi\Utilities;
 use Automattic\WooCommerce\Checkout\Helpers\ReserveStock;
 use Automattic\WooCommerce\Enums\ProductStatus;
 use Automattic\WooCommerce\Enums\ProductType;
+use Automattic\WooCommerce\Internal\ProductVariations\VariationMatcher;
 use Automattic\WooCommerce\StoreApi\Exceptions\InvalidCartException;
 use Automattic\WooCommerce\StoreApi\Exceptions\NotPurchasableException;
 use Automattic\WooCommerce\StoreApi\Exceptions\OutOfStockException;
@@ -109,21 +110,37 @@ class CartController {
 			]
 		);
 
-		$request = $this->filter_request_data( $this->parse_variation_data( $request ) );
-		$product = $this->get_product_for_cart( $request );
-		$cart_id = $cart->generate_cart_id(
-			$this->get_product_id( $product ),
-			$this->get_variation_id( $product ),
-			$request['variation'],
-			$request['cart_item_data']
-		);
-
+		$request         = $this->parse_variation_data( $request );
+		$product         = $this->get_product_for_cart( $request );
 		$quantity_limits = new QuantityLimits();
 
 		// If quantity was not passed, it should default to the minimum allowed quantity.
 		if ( null === $request['quantity'] ) {
 			$request['quantity'] = $quantity_limits->get_add_to_cart_limits( $product )['minimum'];
 		}
+
+		$product_id   = $this->get_product_id( $product );
+		$variation_id = $this->get_variation_id( $product );
+
+		/**
+		 * This filter is documented in includes/class-wc-cart.php.
+		 *
+		 * @since 3.1.0
+		 */
+		$request['quantity'] = apply_filters(
+			'woocommerce_add_to_cart_quantity',
+			$request['quantity'],
+			$product_id,
+			$variation_id
+		);
+
+		$request = $this->filter_request_data( $request );
+		$cart_id = $cart->generate_cart_id(
+			$product_id,
+			$variation_id,
+			$request['variation'],
+			$request['cart_item_data']
+		);
 
 		$this->validate_add_to_cart( $product, $request );
 		$existing_cart_id = $cart->find_product_in_cart( $cart_id );
@@ -235,8 +252,10 @@ class CartController {
 	 *
 	 * @param string    $item_id Cart item id.
 	 * @param int|float $quantity Cart quantity.
+	 * @param bool      $refresh_totals Whether to recalculate totals now; pass false when changing several
+	 *                                  lines and calling calculate_totals() once afterwards.
 	 */
-	public function set_cart_item_quantity( $item_id, $quantity = 1 ) {
+	public function set_cart_item_quantity( $item_id, $quantity = 1, $refresh_totals = true ) {
 		$cart_item = $this->get_cart_item( $item_id );
 
 		if ( empty( $cart_item ) ) {
@@ -258,7 +277,7 @@ class CartController {
 		}
 
 		$cart = $this->get_cart_instance();
-		$cart->set_quantity( $item_id, $quantity );
+		$cart->set_quantity( $item_id, $quantity, $refresh_totals );
 	}
 
 	/**
@@ -1120,12 +1139,12 @@ class CartController {
 	 * @throws RouteException Exception if invalid data is detected.
 	 *
 	 * @param array $request Add to cart request params.
-	 * @return \WC_Product|Error Returns a product object if purchasable.
+	 * @return \WC_Product Product to add. Throws if it does not exist or is trashed.
 	 */
 	protected function get_product_for_cart( $request ) {
 		$product = wc_get_product( $request['id'] );
 
-		if ( ! $product || ProductStatus::TRASH === $product->get_status() ) {
+		if ( ! $product instanceof \WC_Product || ProductStatus::TRASH === $product->get_status() ) {
 			throw new RouteException(
 				'woocommerce_rest_cart_invalid_product',
 				sprintf(
@@ -1357,6 +1376,18 @@ class CartController {
 			);
 		}
 
+		$variation_product = wc_get_product( $request['id'] );
+		if (
+			$variation_product instanceof \WC_Product_Variation &&
+			wc_get_container()->get( VariationMatcher::class )->has_earlier_match( $variation_product, $request['variation'] )
+		) {
+			throw new RouteException(
+				'woocommerce_rest_invalid_variation_data',
+				esc_html__( 'The selected options belong to a different variation of this product.', 'woocommerce' ),
+				400
+			);
+		}
+
 		ksort( $request['variation'] );
 
 		return $request;
@@ -1412,6 +1443,7 @@ class CartController {
 	 * Format and sanitize variation data posted to the API.
 	 *
 	 * Labels are converted to names (e.g. Size to pa_size), and values are cleaned.
+	 * Custom (non-taxonomy) values are stripped of HTML tags but keep percent sequences (e.g. `%20`), which `wc_clean()` would destroy, breaking validation against the stored options.
 	 *
 	 * @throws RouteException Exception if variation cannot be found.
 	 *
@@ -1435,10 +1467,12 @@ class CartController {
 						?
 						sanitize_title( $variation_data[ $variation_attribute_name ] )
 						:
-						html_entity_decode(
-							wc_clean( $variation_data[ $variation_attribute_name ] ),
-							ENT_QUOTES,
-							get_bloginfo( 'charset' )
+						wp_strip_all_tags(
+							html_entity_decode(
+								$variation_data[ $variation_attribute_name ],
+								ENT_QUOTES,
+								get_bloginfo( 'charset' )
+							)
 						);
 				continue;
 			}
@@ -1456,10 +1490,12 @@ class CartController {
 						?
 						sanitize_title( $variation_data[ $attribute_label ] )
 						:
-						html_entity_decode(
-							wc_clean( $variation_data[ $attribute_label ] ),
-							ENT_QUOTES,
-							get_bloginfo( 'charset' )
+						wp_strip_all_tags(
+							html_entity_decode(
+								$variation_data[ $attribute_label ],
+								ENT_QUOTES,
+								get_bloginfo( 'charset' )
+							)
 						);
 				continue;
 			}
@@ -1471,10 +1507,12 @@ class CartController {
 						?
 						sanitize_title( $variation_data[ $attribute['name'] ] )
 						:
-						html_entity_decode(
-							wc_clean( $variation_data[ $attribute['name'] ] ),
-							ENT_QUOTES,
-							get_bloginfo( 'charset' )
+						wp_strip_all_tags(
+							html_entity_decode(
+								$variation_data[ $attribute['name'] ],
+								ENT_QUOTES,
+								get_bloginfo( 'charset' )
+							)
 						);
 			}
 		}

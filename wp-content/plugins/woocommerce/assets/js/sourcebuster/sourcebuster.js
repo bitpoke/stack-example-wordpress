@@ -17,7 +17,45 @@ module.exports = sbjs;
 "use strict";
 
 var terms = _dereq_('./terms'),
+    uri   = _dereq_('./helpers/uri'),
     utils = _dereq_('./helpers/utils');
+
+// URL values arrive percent encoded, and the cookie is encoded again when it is
+// written. Decode once here, so a non-ASCII character costs its UTF-8 escape
+// once ("日" is "%E6%97%A5") instead of twice ("%25E6%2597%25A5"). Malformed
+// values are kept as they are.
+// Then escape "%" so cookies.parse() decodes the field back to the same value,
+// and every pipe, as a trailing "|" or "||" would otherwise merge with the "|||"
+// delimiter and break the next field.
+function packValue(value) {
+  var packed = String(value || '');
+  try {
+    packed = decodeURIComponent(packed);
+  } catch (error) {
+    // Keep the raw value.
+  }
+  return packed.replace(/%/g, '%25').replace(/\|/g, '%7C');
+}
+
+function landingPath() {
+  return document.location.pathname || uri.parse(document.location.href).path || '/';
+}
+
+function refererPath() {
+  var parsed;
+
+  if (!document.referrer) {
+    return terms.none;
+  }
+
+  parsed = uri.parse(document.referrer);
+  return (
+    (parsed.protocol ? parsed.protocol + '://' : '') +
+    parsed.host +
+    (parsed.port ? ':' + parsed.port : '') +
+    (parsed.path || '/')
+  );
+}
 
 var data = {
 
@@ -77,39 +115,39 @@ var data = {
 
     main: function(sbjs) {
       return (
-        data.aliases.main.type      + '=' + sbjs.type     + data.delimiter +
-        data.aliases.main.source    + '=' + sbjs.source   + data.delimiter +
-        data.aliases.main.medium    + '=' + sbjs.medium   + data.delimiter +
-        data.aliases.main.campaign  + '=' + sbjs.campaign + data.delimiter +
-        data.aliases.main.content   + '=' + sbjs.content  + data.delimiter +
-        data.aliases.main.term      + '=' + sbjs.term     + data.delimiter +
-        data.aliases.main.id        + '=' + sbjs.id       + data.delimiter +
-        data.aliases.main.platform  + '=' + sbjs.platform + data.delimiter +
-        data.aliases.main.format    + '=' + sbjs.format   + data.delimiter +
-        data.aliases.main.tactic    + '=' + sbjs.tactic
+        data.aliases.main.type      + '=' + packValue(sbjs.type)     + data.delimiter +
+        data.aliases.main.source    + '=' + packValue(sbjs.source)   + data.delimiter +
+        data.aliases.main.medium    + '=' + packValue(sbjs.medium)   + data.delimiter +
+        data.aliases.main.campaign  + '=' + packValue(sbjs.campaign) + data.delimiter +
+        data.aliases.main.content   + '=' + packValue(sbjs.content)  + data.delimiter +
+        data.aliases.main.term      + '=' + packValue(sbjs.term)     + data.delimiter +
+        data.aliases.main.id        + '=' + packValue(sbjs.id)       + data.delimiter +
+        data.aliases.main.platform  + '=' + packValue(sbjs.platform) + data.delimiter +
+        data.aliases.main.format    + '=' + packValue(sbjs.format)   + data.delimiter +
+        data.aliases.main.tactic    + '=' + packValue(sbjs.tactic)
       );
     },
 
     extra: function(timezone_offset) {
       return (
         data.aliases.extra.fire_date      + '=' + utils.setDate(new Date, timezone_offset) + data.delimiter +
-        data.aliases.extra.entrance_point + '=' + document.location.href                   + data.delimiter +
-        data.aliases.extra.referer        + '=' + (document.referrer || terms.none)
+        data.aliases.extra.entrance_point + '=' + packValue(landingPath())                  + data.delimiter +
+        data.aliases.extra.referer        + '=' + packValue(refererPath())
       );
     },
 
     user: function(visits, user_ip) {
       return (
         data.aliases.udata.visits + '=' + visits  + data.delimiter +
-        data.aliases.udata.ip     + '=' + user_ip + data.delimiter +
-        data.aliases.udata.agent  + '=' + navigator.userAgent
+        data.aliases.udata.ip     + '=' + packValue(user_ip) + data.delimiter +
+        data.aliases.udata.agent  + '=' + packValue(navigator.userAgent)
       );
     },
 
     session: function(pages) {
       return (
       data.aliases.session.pages_seen   + '=' + pages + data.delimiter +
-      data.aliases.session.current_page + '=' + document.location.href
+      data.aliases.session.current_page + '=' + packValue(landingPath())
       );
     },
 
@@ -124,26 +162,250 @@ var data = {
 
 module.exports = data;
 
-},{"./helpers/utils":5,"./terms":9}],3:[function(_dereq_,module,exports){
+},{"./helpers/uri":4,"./helpers/utils":5,"./terms":9}],3:[function(_dereq_,module,exports){
 "use strict";
 
-var delimiter = _dereq_('../data').delimiter;
+var data              = _dereq_('../data'),
+    utils             = _dereq_('./utils'),
+    delimiter         = data.delimiter,
+    requestBudget     = 2304,
+    containerBudgets  = {},
+    allowedFields     = {},
+    fieldBudgets      = {
+      typ: 32,
+      src: 96,
+      mdm: 96,
+      cmp: 256,
+      cnt: 256,
+      trm: 256,
+      id: 256,
+      plt: 96,
+      fmt: 96,
+      tct: 96,
+      fd: 32,
+      ep: 512,
+      rf: 512,
+      pgs: 32,
+      cpg: 512,
+      vst: 32,
+      uip: 64,
+      uag: 512,
+      code: 64
+    },
+    // When a cookie is still over budget after the field caps, fields are emptied
+    // in this order until the rest fits. The field that makes it fit is then
+    // trimmed to the largest size that fits instead of being emptied.
+    // Fields at the end of the list are kept the longest.
+    reductionOrder = [
+      'uag', 'rf', 'cnt', 'trm', 'plt', 'fmt', 'tct', 'ep', 'cpg',
+      'id', 'cmp', 'uip', 'src', 'mdm', 'typ', 'fd', 'pgs', 'vst', 'code'
+    ];
+
+// Each container budget includes its encoded name, "=", and encoded value.
+// All eight budgets plus seven "; " separators stay below requestBudget.
+containerBudgets[data.containers.current]       = 520;
+containerBudgets[data.containers.first]         = 520;
+containerBudgets[data.containers.current_extra] = 266;
+containerBudgets[data.containers.first_extra]   = 266;
+containerBudgets[data.containers.session]       = 144;
+// Keeps common desktop and mobile user agents complete, also in Base64 mode.
+// Very long in-app browser user agents can still be trimmed.
+containerBudgets[data.containers.udata]         = 470;
+containerBudgets[data.containers.promocode]     = 40;
+containerBudgets[data.service.migrations]       = 40;
+
+allowedFields[data.containers.current] = allowedFields[data.containers.first] =
+  ['typ', 'src', 'mdm', 'cmp', 'cnt', 'trm', 'id', 'plt', 'fmt', 'tct'];
+allowedFields[data.containers.current_extra] = allowedFields[data.containers.first_extra] =
+  ['fd', 'ep', 'rf'];
+allowedFields[data.containers.session] = ['pgs', 'cpg'];
+allowedFields[data.containers.udata] = ['vst', 'uip', 'uag'];
+allowedFields[data.containers.promocode] = ['code'];
+
+function encodeData(s) {
+  return encodeURIComponent(s).replace(/\!/g, '%21')
+                              .replace(/\~/g, '%7E')
+                              .replace(/\*/g, '%2A')
+                              .replace(/\'/g, '%27')
+                              .replace(/\(/g, '%28')
+                              .replace(/\)/g, '%29');
+}
+
+function encodeCookieValue(value, useBase64) {
+  var encoded = encodeData(value);
+  return useBase64 ? btoa(encoded).replace(/=+$/, '') : encoded;
+}
+
+// Packed values contain %XX escapes ("%25", "%7C", and full UTF-8 escapes in
+// cookies written by 1.2.0 and earlier). Trim on whole units only: a complete
+// %XX UTF-8 character, a surrogate pair, or a single character.
+// Cutting inside an escape makes decodeURIComponent fail on the whole field.
+var trimUnits = new RegExp(
+  '%[0-7][0-9A-F]' +
+  '|%[CD][0-9A-F]%[89AB][0-9A-F]' +
+  '|%E[0-9A-F](?:%[89AB][0-9A-F]){2}' +
+  '|%F[0-7](?:%[89AB][0-9A-F]){3}' +
+  '|[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]' +
+  '|[\\s\\S]',
+  'gi'
+);
+
+function trimToEncodedBytes(value, maxBytes) {
+  var units = String(value || '').replace(/[\u0000-\u001f\u007f]/g, '').match(trimUnits) || [],
+      out = '',
+      used = 0,
+      i,
+      encoded;
+
+  for (i = 0; i < units.length; i++) {
+    try {
+      encoded = encodeData(units[i]);
+    } catch (error) {
+      // Skip lone surrogates, which encodeURIComponent rejects.
+      continue;
+    }
+    if (used + encoded.length > maxBytes) {
+      break;
+    }
+    out += units[i];
+    used += encoded.length;
+  }
+  return out;
+}
+
+function removeLastCodePoint(value) {
+  var end = value.length - 1;
+  if (end > 0 && /[\uDC00-\uDFFF]/.test(value.charAt(end))) {
+    end -= 1;
+  }
+  return value.substring(0, end);
+}
+
+function parseFields(value, keys) {
+  var parts = String(value || '').split(delimiter),
+      parsed = {},
+      i,
+      separator,
+      key;
+
+  for (i = 0; i < parts.length; i++) {
+    separator = parts[i].indexOf('=');
+    if (separator < 1) {
+      continue;
+    }
+    key = parts[i].substring(0, separator);
+    if (utils.hasKey(keys, key) && typeof parsed[key] === 'undefined') {
+      parsed[key] = parts[i].substring(separator + 1);
+    }
+  }
+  return parsed;
+}
+
+function serializeFields(keys, values) {
+  var packed = [],
+      i;
+  // Fields missing from the value, e.g. left out with the `fields` setting, stay out
+  for (i = 0; i < keys.length; i++) {
+    if (typeof values[keys[i]] !== 'undefined') {
+      packed.push(keys[i] + '=' + values[keys[i]]);
+    }
+  }
+  return packed.join(delimiter);
+}
+
+function fitPackedValue(name, value, maxBytes, useBase64) {
+  var keys = allowedFields[name],
+      values = parseFields(value, keys),
+      packed,
+      i,
+      key,
+      original,
+      candidate,
+      best,
+      low,
+      high,
+      middle;
+
+  for (i = 0; i < keys.length; i++) {
+    key = keys[i];
+    if (typeof values[key] !== 'undefined') {
+      values[key] = trimToEncodedBytes(values[key], fieldBudgets[key]);
+    }
+  }
+
+  packed = serializeFields(keys, values);
+  if (encodeCookieValue(packed, useBase64).length <= maxBytes) {
+    return packed;
+  }
+
+  for (i = 0; i < reductionOrder.length; i++) {
+    key = reductionOrder[i];
+    if (typeof values[key] === 'undefined' || values[key].length === 0) {
+      continue;
+    }
+    original = values[key];
+    values[key] = '';
+    packed = serializeFields(keys, values);
+    if (encodeCookieValue(packed, useBase64).length > maxBytes) {
+      continue;
+    }
+
+    best = '';
+    low = 0;
+    high = encodeData(original).length;
+    while (low <= high) {
+      middle = Math.floor((low + high) / 2);
+      candidate = trimToEncodedBytes(original, middle);
+      values[key] = candidate;
+      packed = serializeFields(keys, values);
+      if (encodeCookieValue(packed, useBase64).length <= maxBytes) {
+        best = candidate;
+        low = middle + 1;
+      } else {
+        high = middle - 1;
+      }
+    }
+    values[key] = best;
+    return serializeFields(keys, values);
+  }
+  return serializeFields(keys, values);
+}
+
+function fitScalarValue(value, maxBytes, useBase64) {
+  var fitted = trimToEncodedBytes(value, maxBytes);
+  while (encodeCookieValue(fitted, useBase64).length > maxBytes && fitted.length > 0) {
+    fitted = removeLastCodePoint(fitted);
+  }
+  return fitted;
+}
 
 module.exports = {
 
   useBase64: false, // Base64 flag set to false by default
+  requestBudget: requestBudget,
+  containerBudgets: containerBudgets,
+  fieldBudgets: fieldBudgets,
 
   setBase64Flag: function(value) {
     this.useBase64 = value;
   },
 
-  encodeData: function(s) {
-    return encodeURIComponent(s).replace(/\!/g, '%21')
-                                .replace(/\~/g, '%7E')
-                                .replace(/\*/g, '%2A')
-                                .replace(/\'/g, '%27')
-                                .replace(/\(/g, '%28')
-                                .replace(/\)/g, '%29');
+  encodeData: encodeData,
+
+  prepareValue: function(name, value) {
+    var budget = containerBudgets[name],
+        contentBudget;
+
+    if (!budget) {
+      return encodeCookieValue(String(value || ''), this.useBase64);
+    }
+    contentBudget = budget - encodeData(name).length - 1;
+    if (allowedFields[name]) {
+      value = fitPackedValue(name, value, contentBudget, this.useBase64);
+    } else {
+      value = fitScalarValue(value, contentBudget, this.useBase64);
+    }
+    return encodeCookieValue(value, this.useBase64);
   },
 
   decodeData: function(s) {
@@ -175,11 +437,7 @@ module.exports = {
     } else {
       basehost = '';
     }
-    var cookie_content = this.encodeData(value);
-    if (this.useBase64) {
-        // Base64 encoding and removing equal sign padding
-        cookie_content = btoa(cookie_content).replace(/=+$/, '');
-    }
+    var cookie_content = this.prepareValue(name, value);
     document.cookie = this.encodeData(name) + '=' + cookie_content + expires + basehost + '; path=/';
   },
 
@@ -197,7 +455,7 @@ module.exports = {
         if (/^[A-Za-z0-9+/]+$/.test(cookie_content)) {
           try {
             // Attempt to decode the Base64 string (after padding with = to make it a multiple of 4)
-            cookie_content = atob( cookie_content.padEnd(Math.ceil(cookie_content.length / 4) * 4, "=") );
+            cookie_content = atob( cookie_content + new Array((4 - cookie_content.length % 4) % 4 + 1).join('=') );
           } catch (error) {
             // If the Base64 string is invalid, just keep the cookie content as is
           }
@@ -253,7 +511,7 @@ module.exports = {
 
 };
 
-},{"../data":2}],4:[function(_dereq_,module,exports){
+},{"../data":2,"./utils":5}],4:[function(_dereq_,module,exports){
 "use strict";
 
 module.exports = {
@@ -345,6 +603,16 @@ module.exports = {
 
   randomInt: function(min, max) {
     return Math.floor(Math.random() * (max - min + 1)) + min;
+  },
+
+  hasKey: function(keys, key) {
+    var i;
+    for (i = 0; i < keys.length; i++) {
+      if (keys[i] === key) {
+        return true;
+      }
+    }
+    return false;
   }
 
 };
@@ -366,11 +634,16 @@ module.exports = function(prefs) {
   var get_param = uri.getParam();
   var domain    = p.domain.host,
       isolate   = p.domain.isolate,
-      lifetime  = p.lifetime;
+      lifetime  = p.lifetime,
+      fields    = p.fields;
 
   cookies.setBase64Flag( p.base64 );
 
   migrations.go(lifetime, domain, isolate);
+
+  if (fields) {
+    addRequiredFields();
+  }
 
   var __sbjs_type,
       __sbjs_source,
@@ -648,18 +921,111 @@ module.exports = function(prefs) {
   }
 
   function setFirstAndCurrentExtraData() {
-    cookies.set(data.containers.current_extra, data.pack.extra(p.timezone_offset), lifetime, domain, isolate);
+    setCookie(data.containers.current_extra, data.pack.extra(p.timezone_offset), lifetime);
     if (!cookies.get(data.containers.first_extra)) {
-      cookies.set(data.containers.first_extra, data.pack.extra(p.timezone_offset), lifetime, domain, isolate);
+      setCookie(data.containers.first_extra, data.pack.extra(p.timezone_offset), lifetime);
     }
+  }
+
+  // The attribution containers are written in full (`true`), as their fields belong together.
+  // Listing a field of `current`, `current_add`, `first` or `first_add` writes `current`, `current_add`
+  // and `first_add`, and `first` when it is listed:
+  // - `current` and `current_add` describe the same visit, so they are written together
+  // - `current` is copied into `first`, and whether it exists decides `typein` attribution
+  // - another script that runs `sbjs.init` after this one sees `current`, so it no longer records
+  //   the visit in `current_add` and `first_add` itself
+  // `session` existing decides `referral` attribution and the visit count in `udata`, so `session.pgs`
+  // and `udata.vst` are written with `current`, `session` and `udata`. Another script that runs after
+  // this one sees `session` or `udata`, so it no longer counts the visit itself.
+  function addRequiredFields() {
+    var c = data.containers;
+
+    if (fields[c.current] || fields[c.current_extra] || fields[c.first] || fields[c.first_extra]) {
+      fields[c.current] = fields[c.current_extra] = fields[c.first_extra] = true;
+      if (fields[c.first]) {
+        fields[c.first] = true;
+      }
+    }
+    if (fields[c.current] || fields[c.session] || fields[c.udata]) {
+      addField(c.session, data.aliases.session.pages_seen);
+      addField(c.udata, data.aliases.udata.visits);
+    }
+  }
+
+  function addField(name, key) {
+    fields[name] = fields[name] || [];
+    if (!utils.hasKey(fields[name], key)) {
+      fields[name].push(key);
+    }
+  }
+
+  // Writes the container, with only the listed fields of `session` and `udata` when `fields` is set
+  function setCookie(name, value, minutes) {
+    if (fields) {
+      if (!fields[name]) {
+        return;
+      }
+      if (fields[name] !== true) {
+        value = mergeFields(name, value);
+      }
+    }
+    cookies.set(name, value, minutes, domain, isolate);
+  }
+
+  // Takes the listed fields from `value`, and keeps the unlisted fields of the existing cookie,
+  // which another script that runs `sbjs.init` without `fields` may have written. `session` and
+  // `udata` are rewritten on every page view, so these belong to the same visit.
+  function mergeFields(name, value) {
+    if (typeof value !== 'string') {
+      return value;
+    }
+    var keys     = fields[name],
+        written  = splitFields(value),
+        existing = splitFields(cookies.get(name)),
+        merged   = [],
+        i,
+        key;
+
+    for (i = 0; i < written.keys.length; i++) {
+      key = written.keys[i];
+      if (utils.hasKey(keys, key)) {
+        merged.push(key + '=' + written.values[i]);
+      }
+    }
+    for (i = 0; i < existing.keys.length; i++) {
+      key = existing.keys[i];
+      if (!utils.hasKey(keys, key)) {
+        merged.push(key + '=' + existing.values[i]);
+      }
+    }
+    return merged.join(data.delimiter);
+  }
+
+  // Splits a packed value into lists of keys and values, keeping the first of duplicate keys.
+  // Lists rather than an object, as the keys come from cookies and can be any name
+  // (`hasOwnProperty`, `__proto__`).
+  function splitFields(value) {
+    var parts  = value ? value.split(data.delimiter) : [],
+        result = { keys: [], values: [] },
+        separator,
+        key;
+    for (var i = 0; i < parts.length; i++) {
+      separator = parts[i].indexOf('=');
+      key = parts[i].substring(0, separator);
+      if (separator > 0 && !utils.hasKey(result.keys, key)) {
+        result.keys.push(key);
+        result.values.push(parts[i].substring(separator + 1));
+      }
+    }
+    return result;
   }
 
   (function setData() {
 
     // Main data
-    cookies.set(data.containers.current, mainData(), lifetime, domain, isolate);
+    setCookie(data.containers.current, mainData(), lifetime);
     if (!cookies.get(data.containers.first)) {
-      cookies.set(data.containers.first, cookies.get(data.containers.current), lifetime, domain, isolate);
+      setCookie(data.containers.first, cookies.get(data.containers.current), lifetime);
     }
 
     // User data
@@ -672,7 +1038,7 @@ module.exports = function(prefs) {
       visits  = cookies.get(data.containers.session) ? visits : visits + 1;
       udata   = data.pack.user(visits, p.user_ip);
     }
-    cookies.set(data.containers.udata, udata, lifetime, domain, isolate);
+    setCookie(data.containers.udata, udata, lifetime);
 
     // Session
     var pages_count;
@@ -682,11 +1048,11 @@ module.exports = function(prefs) {
       pages_count = parseInt(cookies.parse(data.containers.session)[cookies.unsbjs(data.containers.session)][data.aliases.session.pages_seen]) || 1;
       pages_count += 1;
     }
-    cookies.set(data.containers.session, data.pack.session(pages_count), p.session_length, domain, isolate);
+    setCookie(data.containers.session, data.pack.session(pages_count), p.session_length);
 
     // Promocode
     if (p.promocode && !cookies.get(data.containers.promocode)) {
-      cookies.set(data.containers.promocode, data.pack.promo(p.promocode), lifetime, domain, isolate);
+      setCookie(data.containers.promocode, data.pack.promo(p.promocode), lifetime);
     }
 
   })();
@@ -788,7 +1154,9 @@ module.exports = {
 "use strict";
 
 var terms = _dereq_('./terms'),
-    uri   = _dereq_('./helpers/uri');
+    data  = _dereq_('./data'),
+    uri   = _dereq_('./helpers/uri'),
+    utils = _dereq_('./helpers/utils');
 
 module.exports = {
 
@@ -819,6 +1187,9 @@ module.exports = {
 
     // Set `user ip`
     params.user_ip = user.user_ip || terms.none;
+
+    // Set `fields` to write, as `container.field` paths
+    params.fields = this.validate.checkFields(user.fields);
 
     // Set `promocode`
     if (user.promocode) {
@@ -903,13 +1274,58 @@ module.exports = {
 
     isString: function(v) {
       return Object.prototype.toString.call(v) === '[object String]';
+    },
+
+    // Returns the valid `container.field` paths as `{ cookie name: [ fields ] }`,
+    // or false when there are none, so that every field is written
+    checkFields: function(v) {
+      if (Object.prototype.toString.call(v) !== '[object Array]') {
+        return false;
+      }
+
+      var c       = data.containers,
+          a       = data.aliases,
+          known   = {},
+          fields  = false;
+
+      known[c.current]       = known[c.first]       = this.values(a.main);
+      known[c.current_extra] = known[c.first_extra] = this.values(a.extra);
+      known[c.session]       = this.values(a.session);
+      known[c.udata]         = this.values(a.udata);
+      known[c.promocode]     = [a.promo];
+
+      for (var i = 0; i < v.length; i++) {
+        var path  = this.isString(v[i]) ? v[i].split('.') : [],
+            name  = 'sbjs_' + path[0],
+            field = path[1];
+
+        if (path.length === 2 && known.hasOwnProperty(name) && utils.hasKey(known[name], field)) {
+          fields = fields || {};
+          fields[name] = fields[name] || [];
+          if (!utils.hasKey(fields[name], field)) {
+            fields[name].push(field);
+          }
+        }
+      }
+
+      return fields;
+    },
+
+    values: function(obj) {
+      var values = [];
+      for (var prop in obj) {
+        if (obj.hasOwnProperty(prop)) {
+          values.push(obj[prop]);
+        }
+      }
+      return values;
     }
 
   }
 
 };
 
-},{"./helpers/uri":4,"./terms":9}],9:[function(_dereq_,module,exports){
+},{"./data":2,"./helpers/uri":4,"./helpers/utils":5,"./terms":9}],9:[function(_dereq_,module,exports){
 "use strict";
 
 module.exports = {

@@ -6,6 +6,7 @@ namespace Automattic\WooCommerce\Internal\StockNotifications\Emails;
 
 use Automattic\WooCommerce\Internal\StockNotifications\Notification;
 use Automattic\WooCommerce\Internal\StockNotifications\Factory;
+use Automattic\WooCommerce\Internal\StockNotifications\Frontend\MyAccountEndpoint;
 use Automattic\WooCommerce\Internal\StockNotifications\Utilities\UtmHelper;
 use WC_Email;
 
@@ -13,13 +14,6 @@ use WC_Email;
  * Back in stock notification email class.
  */
 class CustomerStockNotificationEmail extends WC_Email {
-
-	/**
-	 * Unsubscribe key for the email being sent. The caller's save persists its hash.
-	 *
-	 * @var string
-	 */
-	private $unsubscribe_key = '';
 
 	/**
 	 * Constructor.
@@ -177,22 +171,21 @@ class CustomerStockNotificationEmail extends WC_Email {
 			$product
 		);
 
-		$user     = $notification instanceof Notification && $notification->get_user_id() ? get_user_by( 'id', $notification->get_user_id() ) : false;
-		$is_guest = ! is_a( $user, 'WP_User' );
+		$user         = $notification instanceof Notification && $notification->get_user_id() ? get_user_by( 'id', $notification->get_user_id() ) : false;
+		$is_guest     = ! is_a( $user, 'WP_User' );
+		$account_link = '';
+		// Guests can only manage sign-ups after creating an account, so skip the link when registration is off.
+		$can_reach_account = ! $is_guest || 'yes' === get_option( 'woocommerce_enable_myaccount_registration' );
+		if ( $can_reach_account && '' !== MyAccountEndpoint::get_endpoint_slug() ) {
+			$account_link = UtmHelper::add_email_utm_params( MyAccountEndpoint::get_endpoint_url() );
+		}
 
 		return array(
 			'button_text'      => $button_text,
 			'button_link'      => $button_link,
-			'unsubscribe_link' => UtmHelper::add_email_utm_params(
-				add_query_arg(
-					array(
-						'email_link_action'     => EmailActionController::ACTION_UNSUBSCRIBE,
-						'email_link_action_key' => $this->unsubscribe_key,
-						'notification_id'       => $notification->get_id(),
-					),
-					home_url( '/' )
-				)
-			),
+			'account_link'     => $account_link,
+			// Unsubscribe is no longer used in the template, since the sign-up is sent with this email, but we're keeping it for backwards compatibility with custom templates, which now link to account management.
+			'unsubscribe_link' => $account_link,
 			'is_guest'         => $is_guest,
 		);
 	}
@@ -201,6 +194,7 @@ class CustomerStockNotificationEmail extends WC_Email {
 	 * Trigger the sending of this email.
 	 *
 	 * @param Notification|int $notification The notification object or ID.
+	 * @return bool Whether the email was sent. False when the email is disabled, has no recipient, or the mail callback failed.
 	 */
 	public function trigger( $notification ) {
 		$this->setup_locale();
@@ -210,25 +204,26 @@ class CustomerStockNotificationEmail extends WC_Email {
 		}
 
 		if ( ! $notification instanceof Notification ) {
-			return;
+			return false;
 		}
 
 		$product = $notification->get_product();
 		if ( ! $product || ! is_a( $product, 'WC_Product' ) ) {
-			return;
+			return false;
 		}
 
 		$this->maybe_setup_notification_locale( $notification );
 		$this->prepare_email( $notification );
 
+		$sent = false;
 		if ( $this->is_enabled() && $this->get_recipient() ) {
-
-			$this->send( $this->get_recipient(), $this->get_subject(), $this->get_content(), $this->get_headers(), $this->get_attachments() );
-
+			$sent = (bool) $this->send( $this->get_recipient(), $this->get_subject(), $this->get_content(), $this->get_headers(), $this->get_attachments() );
 		}
 
 		$this->maybe_restore_notification_locale( $notification );
 		$this->restore_locale();
+
+		return $sent;
 	}
 
 	/**
@@ -240,7 +235,6 @@ class CustomerStockNotificationEmail extends WC_Email {
 	public function prepare_email( Notification $notification ): void {
 		$this->object                         = $notification;
 		$this->recipient                      = $notification->get_user_email();
-		$this->unsubscribe_key                = $notification->get_unsubscribe_key( false );
 		$product                              = $notification->get_product();
 		$this->placeholders['{product_name}'] = preg_replace( $this->plain_search, $this->plain_replace, $product->get_name() );
 		$this->placeholders['{site_title}']   = preg_replace( $this->plain_search, $this->plain_replace, $this->get_blogname() );

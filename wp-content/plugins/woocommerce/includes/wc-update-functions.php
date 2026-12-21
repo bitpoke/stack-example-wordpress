@@ -2374,7 +2374,7 @@ function wc_update_500_fix_product_review_count() {
 		$current_review_count = intval( $product_data['meta_value'] );
 
 		if ( intval( $actual_review_counts[ $product_id ] ) !== $current_review_count ) {
-			WC_Comments::clear_transients( $product_id );
+			WC_Comments::maybe_update_product_average_rating( $product_id );
 		}
 	}
 
@@ -4331,6 +4331,47 @@ function wc_update_1130_backfill_order_stats_payment_method() {
 	wp_cache_delete( OrdersDataStore::ORDERS_PAYMENT_METHODS_ALL_CACHE_KEY, 'woocommerce_analytics' );
 
 	return false;
+}
+
+/**
+ * Autoload frequently read options that existing stores may still have as autoload off.
+ *
+ * @since 11.4.0
+ */
+function wc_update_1140_re_enable_autoload_options(): void {
+	wp_set_option_autoload_values(
+		array(
+			'woocommerce_cart_page_id'                    => true,
+			'woocommerce_checkout_page_id'                => true,
+			'woocommerce_myaccount_page_id'               => true,
+			'woocommerce_terms_page_id'                   => true,
+			'woocommerce_show_marketplace_suggestions'    => true,
+			'woocommerce_enable_delayed_account_creation' => true,
+			'woocommerce_logs_logging_enabled'            => true,
+			'woocommerce_catalog_columns'                 => true,
+			'woocommerce_catalog_rows'                    => true,
+			'woocommerce_default_catalog_orderby'         => true,
+			'woocommerce_custom_orders_table_data_sync_enabled' => true,
+			'woocommerce_custom_orders_table_background_sync_mode' => true,
+		)
+	);
+}
+
+/**
+ * Add the MPN lookup column and index for existing stores.
+ *
+ * @since 11.4.0
+ */
+function wc_update_1140_add_mpn_to_product_lookup_table(): void {
+	global $wpdb;
+
+	if ( ! $wpdb->get_var( "SHOW COLUMNS FROM {$wpdb->wc_product_meta_lookup} LIKE 'mpn'" ) ) {
+		$wpdb->query( "ALTER TABLE {$wpdb->wc_product_meta_lookup} ADD COLUMN mpn varchar(100) NOT NULL DEFAULT '' AFTER global_unique_id" );
+	}
+
+	if ( ! $wpdb->get_var( "SHOW INDEX FROM {$wpdb->wc_product_meta_lookup} WHERE Key_name = 'mpn'" ) ) {
+		$wpdb->query( "ALTER TABLE {$wpdb->wc_product_meta_lookup} ADD INDEX mpn (mpn(50))" );
+	}
 }
 
 /**

@@ -991,6 +991,42 @@ return array(
 		'apiVersion' => 3,
 		'$schema' => 'https://schemas.wp.org/trunk/block.json'
 	),
+	'cart' => array(
+		'name' => 'woocommerce/cart',
+		'title' => 'Cart',
+		'description' => 'Shopping cart.',
+		'category' => 'woocommerce',
+		'keywords' => array(
+			'WooCommerce'
+		),
+		'supports' => array(
+			'align' => array(
+				'wide'
+			),
+			'html' => false,
+			'multiple' => false
+		),
+		'example' => array(
+			'viewportWidth' => 800
+		),
+		'attributes' => array(
+			'hasDarkControls' => array(
+				'type' => 'boolean'
+			),
+			'checkoutPageId' => array(
+				'type' => 'number'
+			),
+			'showRateAfterTaxName' => array(
+				'type' => 'boolean'
+			),
+			'align' => array(
+				'type' => 'string'
+			)
+		),
+		'textdomain' => 'woocommerce',
+		'apiVersion' => 3,
+		'$schema' => 'https://schemas.wp.org/trunk/block.json'
+	),
 	'cart-link' => array(
 		'name' => 'woocommerce/cart-link',
 		'title' => 'Cart Link',
@@ -1472,13 +1508,31 @@ return array(
 		'textdomain' => 'woocommerce',
 		'apiVersion' => 3,
 		'ancestor' => array(
-			'woocommerce/add-to-cart-with-options-variation-selector-attribute'
+			'woocommerce/add-to-cart-with-options-variation-selector-attribute',
+			'woocommerce/product-filter-attribute',
+			'woocommerce/product-filter-taxonomy',
+			'woocommerce/product-filter-status'
 		),
 		'supports' => array(
 			'interactivity' => true,
 			'woocommerce' => array(
 				'innerBlockDisplayStyle' => true
+			),
+			'color' => array(
+				'text' => true,
+				'background' => true,
+				'__experimentalSkipSerialization' => true
+			),
+			'__experimentalBorder' => array(
+				'color' => true,
+				'width' => true,
+				'style' => true,
+				'radius' => true,
+				'__experimentalSkipSerialization' => true
 			)
+		),
+		'selectors' => array(
+			'root' => '.wp-block-woocommerce-dropdown :is(.wc-block-dropdown__select, .wc-block-dropdown__trigger, .wc-block-dropdown__panel)'
 		),
 		'usesContext' => array(
 			'woocommerce/selectableItems',
@@ -2085,6 +2139,10 @@ return array(
 				'default' => ''
 			)
 		),
+		'style' => array(
+			'wc-blocks-style',
+			'file:../order-confirmation-additional-fields.css'
+		),
 		'textdomain' => 'woocommerce',
 		'apiVersion' => 3,
 		'$schema' => 'https://schemas.wp.org/trunk/block.json'
@@ -2117,6 +2175,10 @@ return array(
 					'padding' => false
 				)
 			)
+		),
+		'style' => array(
+			'wc-blocks-style',
+			'file:../order-confirmation-additional-fields-wrapper.css'
 		),
 		'textdomain' => 'woocommerce',
 		'apiVersion' => 3,
@@ -2165,6 +2227,10 @@ return array(
 				'type' => 'string',
 				'default' => ''
 			)
+		),
+		'style' => array(
+			'wc-blocks-style',
+			'file:../order-confirmation-additional-information.css'
 		),
 		'textdomain' => 'woocommerce',
 		'apiVersion' => 3,
@@ -2232,6 +2298,10 @@ return array(
 				'default' => 'wide'
 			)
 		),
+		'style' => array(
+			'wc-blocks-style',
+			'file:../order-confirmation-billing-address.css'
+		),
 		'textdomain' => 'woocommerce',
 		'apiVersion' => 3,
 		'$schema' => 'https://schemas.wp.org/trunk/block.json'
@@ -2265,6 +2335,7 @@ return array(
 				)
 			)
 		),
+		'style' => 'wc-blocks-style',
 		'textdomain' => 'woocommerce',
 		'apiVersion' => 3,
 		'$schema' => 'https://schemas.wp.org/trunk/block.json'
@@ -2400,6 +2471,10 @@ return array(
 				'default' => ''
 			)
 		),
+		'style' => array(
+			'wc-blocks-style',
+			'file:../order-confirmation-downloads.css'
+		),
 		'textdomain' => 'woocommerce',
 		'apiVersion' => 3,
 		'$schema' => 'https://schemas.wp.org/trunk/block.json'
@@ -2433,6 +2508,7 @@ return array(
 				)
 			)
 		),
+		'style' => 'wc-blocks-style',
 		'textdomain' => 'woocommerce',
 		'apiVersion' => 3,
 		'$schema' => 'https://schemas.wp.org/trunk/block.json'
@@ -2499,6 +2575,10 @@ return array(
 				'default' => 'wide'
 			)
 		),
+		'style' => array(
+			'wc-blocks-style',
+			'file:../order-confirmation-shipping-address.css'
+		),
 		'textdomain' => 'woocommerce',
 		'apiVersion' => 3,
 		'$schema' => 'https://schemas.wp.org/trunk/block.json'
@@ -2533,6 +2613,7 @@ return array(
 				)
 			)
 		),
+		'style' => 'wc-blocks-style',
 		'textdomain' => 'woocommerce',
 		'apiVersion' => 3,
 		'$schema' => 'https://schemas.wp.org/trunk/block.json'
@@ -2592,6 +2673,10 @@ return array(
 				'type' => 'string',
 				'default' => ''
 			)
+		),
+		'style' => array(
+			'wc-blocks-style',
+			'file:../order-confirmation-status.css'
 		),
 		'textdomain' => 'woocommerce',
 		'apiVersion' => 3,
@@ -2661,6 +2746,10 @@ return array(
 				'type' => 'string',
 				'default' => ''
 			)
+		),
+		'style' => array(
+			'wc-blocks-style',
+			'file:../order-confirmation-summary.css'
 		),
 		'textdomain' => 'woocommerce',
 		'apiVersion' => 3,
@@ -2734,6 +2823,10 @@ return array(
 				'default' => ''
 			)
 		),
+		'style' => array(
+			'wc-blocks-style',
+			'file:../order-confirmation-totals.css'
+		),
 		'textdomain' => 'woocommerce',
 		'apiVersion' => 3,
 		'$schema' => 'https://schemas.wp.org/trunk/block.json'
@@ -2767,6 +2860,7 @@ return array(
 				)
 			)
 		),
+		'style' => 'wc-blocks-style',
 		'textdomain' => 'woocommerce',
 		'apiVersion' => 3,
 		'$schema' => 'https://schemas.wp.org/trunk/block.json'
@@ -2905,6 +2999,7 @@ return array(
 			),
 			'__experimentalSelector' => '.wc-block-components-product-average-rating'
 		),
+		'viewScript' => 'file:../product-average-rating-frontend.js',
 		'textdomain' => 'woocommerce',
 		'$schema' => 'https://schemas.wp.org/trunk/block.json'
 	),
@@ -3602,7 +3697,8 @@ return array(
 			)
 		),
 		'usesContext' => array(
-			'activeFilters'
+			'activeFilters',
+			'productFiltersKey'
 		),
 		'viewScriptModule' => 'woocommerce/product-filter-active'
 	),
@@ -3667,7 +3763,11 @@ return array(
 		),
 		'usesContext' => array(
 			'query',
-			'filterParams'
+			'queryId',
+			'collection',
+			'productCollectionLocation',
+			'filterParams',
+			'productFiltersKey'
 		),
 		'attributes' => array(
 			'attributeId' => array(
@@ -3690,10 +3790,6 @@ return array(
 				'type' => 'string',
 				'default' => 'multiple'
 			),
-			'isPreview' => array(
-				'type' => 'boolean',
-				'default' => false
-			),
 			'sortOrder' => array(
 				'type' => 'string',
 				'default' => 'count-desc'
@@ -3704,9 +3800,7 @@ return array(
 			)
 		),
 		'example' => array(
-			'attributes' => array(
-				'isPreview' => true
-			)
+			
 		),
 		'style' => 'woocommerce/product-filter-attribute-view-style'
 	),
@@ -3930,7 +4024,11 @@ return array(
 		),
 		'usesContext' => array(
 			'query',
-			'filterParams'
+			'queryId',
+			'collection',
+			'productCollectionLocation',
+			'filterParams',
+			'productFiltersKey'
 		),
 		'viewScriptModule' => 'woocommerce/product-filter-price'
 	),
@@ -4017,7 +4115,11 @@ return array(
 		),
 		'usesContext' => array(
 			'query',
-			'filterParams'
+			'queryId',
+			'collection',
+			'productCollectionLocation',
+			'filterParams',
+			'productFiltersKey'
 		),
 		'attributes' => array(
 			'className' => array(
@@ -4031,10 +4133,6 @@ return array(
 			'minRating' => array(
 				'type' => 'string',
 				'default' => '0'
-			),
-			'isPreview' => array(
-				'type' => 'boolean',
-				'default' => false
 			)
 		),
 		'textdomain' => 'woocommerce',
@@ -4160,10 +4258,6 @@ return array(
 				'type' => 'string',
 				'default' => 'woocommerce/product-filter-checkbox-list'
 			),
-			'isPreview' => array(
-				'type' => 'boolean',
-				'default' => false
-			),
 			'hideEmpty' => array(
 				'type' => 'boolean',
 				'default' => true
@@ -4171,12 +4265,14 @@ return array(
 		),
 		'usesContext' => array(
 			'query',
-			'filterParams'
+			'queryId',
+			'collection',
+			'productCollectionLocation',
+			'filterParams',
+			'productFiltersKey'
 		),
 		'example' => array(
-			'attributes' => array(
-				'isPreview' => true
-			)
+			
 		)
 	),
 	'product-filter-taxonomy' => array(
@@ -4240,7 +4336,11 @@ return array(
 		),
 		'usesContext' => array(
 			'query',
-			'filterParams'
+			'queryId',
+			'collection',
+			'productCollectionLocation',
+			'filterParams',
+			'productFiltersKey'
 		),
 		'attributes' => array(
 			'taxonomy' => array(
@@ -4255,10 +4355,6 @@ return array(
 				'type' => 'string',
 				'default' => 'woocommerce/product-filter-checkbox-list'
 			),
-			'isPreview' => array(
-				'type' => 'boolean',
-				'default' => false
-			),
 			'sortOrder' => array(
 				'type' => 'string',
 				'default' => 'count-desc'
@@ -4269,9 +4365,7 @@ return array(
 			)
 		),
 		'example' => array(
-			'attributes' => array(
-				'isPreview' => true
-			)
+			
 		)
 	),
 	'product-filters' => array(
@@ -4319,13 +4413,11 @@ return array(
 			'postId',
 			'query',
 			'queryId',
+			'collection',
+			'productCollectionLocation',
 			'forcePageReload'
 		),
 		'attributes' => array(
-			'isPreview' => array(
-				'type' => 'boolean',
-				'default' => false
-			),
 			'overlayMode' => array(
 				'type' => 'string',
 				'enum' => array(
@@ -4343,9 +4435,7 @@ return array(
 			)
 		),
 		'example' => array(
-			'attributes' => array(
-				'isPreview' => true
-			)
+			
 		),
 		'viewScriptModule' => 'woocommerce/product-filters',
 		'style' => 'file:../woocommerce/product-filters-style.css',
@@ -4608,9 +4698,14 @@ return array(
 			'query',
 			'queryId'
 		),
+		'style' => array(
+			'wc-blocks-style',
+			'file:../product-image.css'
+		),
 		'keywords' => array(
 			'WooCommerce'
 		),
+		'viewScript' => 'file:../product-image-frontend.js',
 		'textdomain' => 'woocommerce',
 		'apiVersion' => 3,
 		'$schema' => 'https://schemas.wp.org/trunk/block.json'
@@ -4636,6 +4731,7 @@ return array(
 			'postType',
 			'queryId'
 		),
+		'style' => 'file:../product-image-gallery.css',
 		'textdomain' => 'woocommerce',
 		'apiVersion' => 3,
 		'$schema' => 'https://schemas.wp.org/trunk/block.json'
@@ -4976,9 +5072,15 @@ return array(
 			'queryId',
 			'postId'
 		),
+		'style' => array(
+			'wc-blocks-style',
+			'wc-blocks-packages-style',
+			'file:../product-rating.css'
+		),
 		'keywords' => array(
 			'WooCommerce'
 		),
+		'viewScript' => 'file:../product-rating-frontend.js',
 		'textdomain' => 'woocommerce',
 		'apiVersion' => 3,
 		'$schema' => 'https://schemas.wp.org/trunk/block.json'
@@ -5031,6 +5133,7 @@ return array(
 		'ancestor' => array(
 			'woocommerce/single-product'
 		),
+		'viewScript' => 'file:../product-rating-counter-frontend.js',
 		'textdomain' => 'woocommerce',
 		'apiVersion' => 3,
 		'$schema' => 'https://schemas.wp.org/trunk/block.json'
@@ -5084,6 +5187,11 @@ return array(
 		'ancestor' => array(
 			'woocommerce/single-product'
 		),
+		'style' => array(
+			'wc-blocks-style',
+			'file:../product-rating-stars.css'
+		),
+		'viewScript' => 'file:../product-rating-stars-frontend.js',
 		'textdomain' => 'woocommerce',
 		'apiVersion' => 3,
 		'$schema' => 'https://schemas.wp.org/trunk/block.json'
@@ -5098,6 +5206,7 @@ return array(
 		),
 		'supports' => array(
 			'interactivity' => array(
+				'interactive' => true,
 				'clientNavigation' => true
 			),
 			'color' => array(
@@ -5121,6 +5230,7 @@ return array(
 		'usesContext' => array(
 			'queryId'
 		),
+		'viewScriptModule' => 'woocommerce/product-results-count',
 		'textdomain' => 'woocommerce',
 		'apiVersion' => 3,
 		'$schema' => 'https://schemas.wp.org/trunk/block.json'
@@ -5909,6 +6019,11 @@ return array(
 		'keywords' => array(
 			'WooCommerce'
 		),
+		'style' => array(
+			'wc-blocks-style',
+			'file:../product-sale-badge.css'
+		),
+		'viewScript' => 'file:../product-sale-badge-frontend.js',
 		'textdomain' => 'woocommerce',
 		'apiVersion' => 3,
 		'example' => array(
@@ -5984,6 +6099,8 @@ return array(
 		'keywords' => array(
 			'WooCommerce'
 		),
+		'style' => 'file:../product-sku.css',
+		'viewScript' => 'file:../product-sku-frontend.js',
 		'textdomain' => 'woocommerce',
 		'apiVersion' => 3,
 		'$schema' => 'https://schemas.wp.org/trunk/block.json'
@@ -6000,6 +6117,10 @@ return array(
 			'weight',
 			'dimensions',
 			'additional information'
+		),
+		'style' => array(
+			'wp-block-table',
+			'file:../product-specifications.css'
 		),
 		'textdomain' => 'woocommerce',
 		'ancestor' => array(
@@ -6089,6 +6210,7 @@ return array(
 		'keywords' => array(
 			'WooCommerce'
 		),
+		'style' => 'file:../product-stock-indicator.css',
 		'textdomain' => 'woocommerce',
 		'apiVersion' => 3,
 		'$schema' => 'https://schemas.wp.org/trunk/block.json'
@@ -6171,6 +6293,8 @@ return array(
 		'keywords' => array(
 			'WooCommerce'
 		),
+		'style' => 'file:../product-summary.css',
+		'viewScript' => 'file:../product-summary-frontend.js',
 		'textdomain' => 'woocommerce',
 		'apiVersion' => 3,
 		'$schema' => 'https://schemas.wp.org/trunk/block.json'
@@ -6376,6 +6500,11 @@ return array(
 		'selectors' => array(
 			'root' => '.wp-block-woocommerce-product-title .wc-block-components-product-title'
 		),
+		'style' => array(
+			'wc-blocks-style',
+			'file:../product-title.css'
+		),
+		'viewScript' => 'file:../product-title-frontend.js',
 		'textdomain' => 'woocommerce',
 		'attributes' => array(
 			'headingLevel' => array(
@@ -7473,15 +7602,69 @@ return array(
 	'checkout-actions-block' => array(
 		'name' => 'woocommerce/checkout-actions-block',
 		'title' => 'Actions',
-		'description' => 'Allow customers to place their order.',
+		'description' => 'Place order button, with optional Terms and Conditions and Return to Cart links.',
 		'category' => 'woocommerce',
 		'supports' => array(
+			'color' => array(
+				'text' => true,
+				'background' => true,
+				'gradients' => true,
+				'link' => false,
+				'__experimentalDefaultControls' => array(
+					'background' => true,
+					'text' => true
+				),
+				'__experimentalSkipSerialization' => true
+			),
+			'typography' => array(
+				'fontSize' => true,
+				'lineHeight' => true,
+				'textAlign' => true,
+				'__experimentalFontFamily' => true,
+				'__experimentalFontWeight' => true,
+				'__experimentalFontStyle' => true,
+				'__experimentalTextTransform' => true,
+				'__experimentalTextDecoration' => true,
+				'__experimentalLetterSpacing' => true,
+				'__experimentalDefaultControls' => array(
+					'fontSize' => true,
+					'textAlign' => true
+				),
+				'__experimentalSkipSerialization' => true
+			),
+			'__experimentalBorder' => array(
+				'color' => true,
+				'radius' => true,
+				'style' => true,
+				'width' => true,
+				'__experimentalDefaultControls' => array(
+					'color' => true,
+					'radius' => true,
+					'style' => true,
+					'width' => true
+				),
+				'__experimentalSkipSerialization' => true
+			),
+			'spacing' => array(
+				'padding' => true,
+				'__experimentalDefaultControls' => array(
+					'padding' => true
+				),
+				'__experimentalSkipSerialization' => true
+			),
 			'align' => false,
 			'html' => false,
 			'multiple' => false,
 			'reusable' => false,
 			'inserter' => false,
 			'lock' => false
+		),
+		'selectors' => array(
+			'root' => '.wp-block-woocommerce-checkout-actions-block',
+			'color' => '.wp-block-woocommerce-checkout-actions-block .wc-block-components-checkout-place-order-button',
+			'typography' => '.wp-block-woocommerce-checkout-actions-block .wc-block-components-checkout-place-order-button',
+			'border' => '.wp-block-woocommerce-checkout-actions-block .wc-block-components-checkout-place-order-button',
+			'spacing' => '.wp-block-woocommerce-checkout-actions-block .wc-block-components-checkout-place-order-button'
 		),
 		'attributes' => array(
 			'lock' => array(
@@ -7506,6 +7689,26 @@ return array(
 			'priceSeparator' => array(
 				'type' => 'string',
 				'default' => '·'
+			),
+			'showTerms' => array(
+				'type' => 'boolean'
+			),
+			'termsCheckbox' => array(
+				'type' => 'boolean'
+			),
+			'termsText' => array(
+				'type' => 'string'
+			)
+		),
+		'styles' => array(
+			array(
+				'name' => 'without-price',
+				'label' => 'Hide Price',
+				'isDefault' => true
+			),
+			array(
+				'name' => 'with-price',
+				'label' => 'Show Price'
 			)
 		),
 		'parent' => array(
@@ -8150,7 +8353,8 @@ return array(
 			'align' => false,
 			'html' => false,
 			'multiple' => false,
-			'reusable' => false
+			'reusable' => false,
+			'inserter' => false
 		),
 		'attributes' => array(
 			'className' => array(
@@ -8690,12 +8894,66 @@ return array(
 		'description' => 'Allow customers proceed to Checkout.',
 		'category' => 'woocommerce',
 		'supports' => array(
+			'color' => array(
+				'text' => true,
+				'background' => true,
+				'gradients' => true,
+				'link' => false,
+				'__experimentalDefaultControls' => array(
+					'background' => true,
+					'text' => true
+				),
+				'__experimentalSkipSerialization' => true
+			),
+			'typography' => array(
+				'fontSize' => true,
+				'lineHeight' => true,
+				'textAlign' => true,
+				'__experimentalFontFamily' => true,
+				'__experimentalFontWeight' => true,
+				'__experimentalFontStyle' => true,
+				'__experimentalTextTransform' => true,
+				'__experimentalTextDecoration' => true,
+				'__experimentalLetterSpacing' => true,
+				'__experimentalDefaultControls' => array(
+					'fontSize' => true,
+					'textAlign' => true
+				),
+				'__experimentalSkipSerialization' => true
+			),
+			'__experimentalBorder' => array(
+				'color' => true,
+				'radius' => true,
+				'style' => true,
+				'width' => true,
+				'__experimentalDefaultControls' => array(
+					'color' => true,
+					'radius' => true,
+					'style' => true,
+					'width' => true
+				),
+				'__experimentalSkipSerialization' => true
+			),
+			'spacing' => array(
+				'padding' => true,
+				'__experimentalDefaultControls' => array(
+					'padding' => true
+				),
+				'__experimentalSkipSerialization' => true
+			),
 			'align' => false,
 			'html' => false,
 			'multiple' => false,
 			'reusable' => false,
 			'inserter' => false,
 			'lock' => false
+		),
+		'selectors' => array(
+			'root' => '.wp-block-woocommerce-proceed-to-checkout-block',
+			'color' => '.wp-block-woocommerce-proceed-to-checkout-block .wc-block-cart__submit-button',
+			'typography' => '.wp-block-woocommerce-proceed-to-checkout-block .wc-block-cart__submit-button',
+			'border' => '.wp-block-woocommerce-proceed-to-checkout-block .wc-block-cart__submit-button',
+			'spacing' => '.wp-block-woocommerce-proceed-to-checkout-block .wc-block-cart__submit-button'
 		),
 		'attributes' => array(
 			'lock' => array(

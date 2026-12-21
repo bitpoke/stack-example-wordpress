@@ -7,8 +7,8 @@
  */
 
 foreach ( [
-	__DIR__ . '/pages/wc-payment-settings/page.php',
-	__DIR__ . '/pages/wc-payment-settings/page-wp-admin.php',
+	__DIR__ . '/pages/wc-settings-screen/page.php',
+	__DIR__ . '/pages/wc-settings-screen/page-wp-admin.php',
 ] as $file ) {
 	if ( file_exists( $file ) ) {
 		require_once $file;

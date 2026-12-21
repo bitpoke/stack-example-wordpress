@@ -7,6 +7,7 @@ declare( strict_types = 1 );
 
 namespace Automattic\WooCommerce\Internal\DataStores\StockNotifications;
 
+use Automattic\WooCommerce\Admin\API\Reports\StockNotifications\DataStore as StockNotificationsReportDataStore;
 use Automattic\WooCommerce\Internal\StockNotifications\Notification;
 use Automattic\WooCommerce\Internal\Utilities\DatabaseUtil;
 use Automattic\WooCommerce\Internal\StockNotifications\Enums\NotificationStatus;
@@ -98,7 +99,9 @@ CREATE TABLE $table_name (
 	PRIMARY KEY  (id),
 	KEY product_status_attempt (product_id, status, date_last_attempt_gmt, id),
 	KEY user_lookup (user_id, product_id, status),
-	KEY email_lookup (user_email, product_id, status)
+	KEY email_lookup (user_email, product_id, status),
+	KEY date_created (date_created_gmt),
+	KEY date_notified (date_notified_gmt)
 ) $collate;
 CREATE TABLE $meta_table_name (
 	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -197,6 +200,9 @@ CREATE TABLE $meta_table_name (
 		$notification->set_id( $notification_id );
 		$notification->save_meta_data();
 		$notification->apply_changes();
+
+		// After reading insert_id: invalidating can add an option row, which overwrites it.
+		StockNotificationsReportDataStore::invalidate_cache();
 
 		/**
 		 * Action: woocommerce_new_stock_notification
@@ -313,6 +319,11 @@ CREATE TABLE $meta_table_name (
 			if ( false === $result ) {
 				return new \WP_Error( 'db_update_error', 'Could not update stock notification in the database.' );
 			}
+
+			// Only the props the Analytics report reads; bookkeeping saves such as send attempts keep the cache.
+			if ( array_intersect( array( 'product_id', 'user_email', 'status', 'date_created', 'date_notified' ), array_keys( $changes ) ) ) {
+				StockNotificationsReportDataStore::invalidate_cache();
+			}
 		}
 
 		$notification->save_meta_data();
@@ -367,6 +378,7 @@ CREATE TABLE $meta_table_name (
 
 		if ( $deleted > 0 ) {
 			$this->data_store_meta->delete_by_notification_id( $notification_id );
+			StockNotificationsReportDataStore::invalidate_cache();
 
 			/**
 			 * Action: woocommerce_delete_stock_notification
@@ -443,6 +455,7 @@ CREATE TABLE $meta_table_name (
 				'product_id'         => array(),
 				'user_id'            => 0,
 				'user_email'         => '',
+				'customer'           => array(),
 				'last_attempt_limit' => 0,
 				'start_date'         => 0,
 				'end_date'           => 0,
@@ -492,6 +505,32 @@ CREATE TABLE $meta_table_name (
 		if ( $args['user_email'] ) {
 			$where[]        = 'user_email = %s';
 			$where_values[] = EmailNormalizer::normalize( (string) $args['user_email'] );
+		}
+
+		if ( ! empty( $args['customer'] ) ) {
+			$customer_ids    = array();
+			$customer_emails = array();
+			foreach ( (array) $args['customer'] as $customer ) {
+				if ( is_int( $customer ) || ( is_string( $customer ) && ctype_digit( $customer ) ) ) {
+					$customer_ids[] = (int) $customer;
+				} elseif ( is_string( $customer ) && '' !== EmailNormalizer::normalize( $customer ) ) {
+					$customer_emails[] = EmailNormalizer::normalize( $customer );
+				}
+			}
+
+			$customer_ids    = array_values( array_unique( array_filter( $customer_ids ) ) );
+			$customer_emails = array_values( array_unique( $customer_emails ) );
+			$customer_where  = array();
+			if ( ! empty( $customer_ids ) ) {
+				$customer_where[] = 'user_id IN (' . implode( ',', array_fill( 0, count( $customer_ids ), '%d' ) ) . ')';
+				$where_values     = array_merge( $where_values, $customer_ids );
+			}
+			if ( ! empty( $customer_emails ) ) {
+				$customer_where[] = 'user_email IN (' . implode( ',', array_fill( 0, count( $customer_emails ), '%s' ) ) . ')';
+				$where_values     = array_merge( $where_values, $customer_emails );
+			}
+
+			$where[] = empty( $customer_where ) ? '1=0' : '(' . implode( ' OR ', $customer_where ) . ')';
 		}
 
 		if ( $args['last_attempt_limit'] > 0 ) {

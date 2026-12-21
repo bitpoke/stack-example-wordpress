@@ -92,22 +92,22 @@ function woocommerce_routes_register_page_routes( $page_routes, $register_functi
 }
 
 // Page-specific route registration functions
-// Page-specific route registration functions for wc-payment-settings
+// Page-specific route registration functions for wc-settings-screen
 /**
- * Register routes for wc-payment-settings page (full-page mode).
+ * Register routes for wc-settings-screen page (full-page mode).
  */
-function woocommerce_routes_register_wc_payment_settings_page_routes() {
-	global $woocommerce_routes_wc_payment_settings_routes_data;
-	woocommerce_routes_register_page_routes( $woocommerce_routes_wc_payment_settings_routes_data, 'woocommerce_routes_register_wc_payment_settings_route' );
+function woocommerce_routes_register_wc_settings_screen_page_routes() {
+	global $woocommerce_routes_wc_settings_screen_routes_data;
+	woocommerce_routes_register_page_routes( $woocommerce_routes_wc_settings_screen_routes_data, 'woocommerce_routes_register_wc_settings_screen_route' );
 }
-add_action( 'wc-payment-settings_init', 'woocommerce_routes_register_wc_payment_settings_page_routes' );
+add_action( 'wc-settings-screen_init', 'woocommerce_routes_register_wc_settings_screen_page_routes' );
 
 /**
- * Register routes for wc-payment-settings page (wp-admin mode).
+ * Register routes for wc-settings-screen page (wp-admin mode).
  */
-function woocommerce_routes_register_wc_payment_settings_wp_admin_page_routes() {
-	global $woocommerce_routes_wc_payment_settings_routes_data;
-	woocommerce_routes_register_page_routes( $woocommerce_routes_wc_payment_settings_routes_data, 'woocommerce_routes_register_wc_payment_settings_wp_admin_route' );
+function woocommerce_routes_register_wc_settings_screen_wp_admin_page_routes() {
+	global $woocommerce_routes_wc_settings_screen_routes_data;
+	woocommerce_routes_register_page_routes( $woocommerce_routes_wc_settings_screen_routes_data, 'woocommerce_routes_register_wc_settings_screen_wp_admin_route' );
 }
-add_action( 'wc-payment-settings-wp-admin_init', 'woocommerce_routes_register_wc_payment_settings_wp_admin_page_routes' );
+add_action( 'wc-settings-screen-wp-admin_init', 'woocommerce_routes_register_wc_settings_screen_wp_admin_page_routes' );
 

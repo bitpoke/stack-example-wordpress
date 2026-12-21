@@ -8,10 +8,10 @@
 
 return array(
 	array(
-		'name'        => 'payment-settings',
-		'path'        => '/settings/$page',
-		'page'        => 'wc-payment-settings',
-		'has_route'   => false,
+		'name'        => 'settings',
+		'path'        => '/settings/$section/$page',
+		'page'        => 'wc-settings-screen',
+		'has_route'   => true,
 		'has_content' => true,
 	)
 );
