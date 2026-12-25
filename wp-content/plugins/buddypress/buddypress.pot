@@ -2,20 +2,20 @@
 # This file is distributed under the GNU General Public License v2 or later.
 msgid ""
 msgstr ""
+"Content-Transfer-Encoding: 8bit\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language-Team: ENGLISH <jjj@buddypress.org>\n"
+"Last-Translator: JOHN JAMES JACOBY <jjj@buddypress.org>\n"
+"MIME-Version: 1.0\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"POT-Creation-Date: 2026-12-24T19:42:41+00:00\n"
 "Project-Id-Version: BuddyPress\n"
 "Report-Msgid-Bugs-To: https://buddypress.trac.wordpress.org\n"
-"Last-Translator: JOHN JAMES JACOBY <jjj@buddypress.org>\n"
-"Language-Team: ENGLISH <jjj@buddypress.org>\n"
-"MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
-"Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-25T18:50:05+00:00\n"
-"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: buddypress\n"
+"X-Generator: WP-CLI 3.0.1\n"
 
 #. Plugin Name of the plugin
-#: bp-loader.php
+#: bp-loader.php:13
 #: bp-core/admin/bp-core-admin-tools.php:864
 #: bp-core/admin/bp-core-admin-tools.php:1137
 #: bp-core/classes/class-bp-admin.php:255
@@ -28,17 +28,18 @@ msgstr ""
 
 #. Plugin URI of the plugin
 #. Author URI of the plugin
-#: bp-loader.php
+#: bp-loader.php:14
+#: bp-loader.php:17
 msgid "https://buddypress.org"
 msgstr ""
 
 #. Description of the plugin
-#: bp-loader.php
+#: bp-loader.php:15
 msgid "BuddyPress adds community features to WordPress. Member Profiles, Activity Streams, Direct Messaging, Notifications, and more!"
 msgstr ""
 
 #. Author of the plugin
-#: bp-loader.php
+#: bp-loader.php:16
 msgid "The BuddyPress Community"
 msgstr ""
 
@@ -945,7 +946,7 @@ msgstr ""
 #: bp-notifications/classes/class-bp-notifications-component.php:303
 #: bp-friends/blocks/dynamic-widget/index.js:8
 #: bp-members/blocks/dynamic-widget/index.js:7
-#, php-format,js-format
+#, js-format,php-format
 msgid "Profile picture of %s"
 msgstr ""
 
@@ -3900,7 +3901,6 @@ msgctxt "copyright text for email footers"
 msgid "&copy; %1$s %2$s"
 msgstr ""
 
-#. translators: link to Privacy Policy
 #: bp-core/bp-core-functions.php:3971
 #: bp-templates/bp-nouveau/includes/template-tags.php:2637
 msgid "Privacy Policy"
@@ -5542,7 +5542,7 @@ msgstr ""
 #: bp-templates/bp-nouveau/includes/activity/functions.php:93
 #: bp-groups/blocks/groups/index.js:1
 #: bp-members/blocks/members/index.js:1
-#, php-format,js-format
+#, js-format,php-format
 msgid "Profile photo of %s"
 msgstr ""
 
@@ -5828,7 +5828,6 @@ msgstr ""
 msgid "See %s for more information."
 msgstr ""
 
-#. translators: %s: the url to a codex page
 #: bp-core/deprecated/2.8.php:149
 #: bp-core/deprecated/2.8.php:214
 msgid "the Codex guide"
@@ -5945,7 +5944,6 @@ msgstr ""
 msgid "You haven't added any friend connections yet."
 msgstr ""
 
-#. translators: %s: member name
 #: bp-core/deprecated/12.0.php:1358
 #, php-format
 msgid "%s hasn't created any friend connections yet."
@@ -6089,7 +6087,7 @@ msgstr[1] ""
 #: bp-groups/blocks/groups/index.js:2
 #: bp-members/blocks/dynamic-widget/index.js:3
 #: bp-members/blocks/members/index.js:2
-#, php-format,js-format
+#, js-format,php-format
 msgid "Active %s"
 msgstr ""
 
@@ -7076,7 +7074,7 @@ msgstr ""
 #: bp-groups/bp-groups-blocks.php:262
 #: bp-groups/bp-groups-blocks.php:487
 #: bp-groups/blocks/dynamic-widget/index.js:8
-#, php-format,js-format
+#, js-format,php-format
 msgid "Group Profile photo of %s"
 msgstr ""
 
@@ -7120,7 +7118,7 @@ msgstr ""
 #. translators: %s is time elapsed since the group was created
 #: bp-groups/bp-groups-blocks.php:460
 #: bp-groups/blocks/dynamic-widget/index.js:3
-#, php-format,js-format
+#, js-format,php-format
 msgid "Created %s"
 msgstr ""
 
@@ -8803,7 +8801,6 @@ msgstr ""
 msgid "Your site is currently running PHP version %1$s, while BuddyPress requires version %2$s or greater."
 msgstr ""
 
-#. translators: 1: current PHP version, 2: required PHP version
 #: bp-loader.php:67
 #, php-format
 msgid "See <a href=\"%s\">the Codex guide</a> for more information."
@@ -13502,7 +13499,6 @@ msgstr ""
 msgid "Current Password %s"
 msgstr ""
 
-#. translators: %s: the required text information.
 #: bp-templates/bp-legacy/buddypress/members/single/settings/general.php:27
 msgctxt "required text information"
 msgid "(required to update email or change current password)"
@@ -13519,7 +13515,6 @@ msgstr ""
 msgid "Change Password %s"
 msgstr ""
 
-#. translators: %s: Information about how to keep password unchanged.
 #: bp-templates/bp-legacy/buddypress/members/single/settings/general.php:40
 msgid "(leave blank for no change)"
 msgstr ""
@@ -14093,7 +14088,6 @@ msgstr ""
 msgid "Update your email and or password."
 msgstr ""
 
-#. translators: %s: the required text information.
 #: bp-templates/bp-nouveau/buddypress/members/single/settings/general.php:26
 msgid "(required to update email or change current password)"
 msgstr ""
